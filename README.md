@@ -55,7 +55,8 @@ This project is a relatively polished looking Android/Java UI-wrapper around the
 | **Your own iPhone, iPad or Mac** | ⚠️ | Partial coverage (see issue [#131](https://github.com/parawanderer/OpenTagViewer/issues/131)) |
 | **A tag someone shared with you** through Apple's own sharing | ❌ | Only the account that *owns* a tag can export it. Ask the owner to export it and send you the zip |
 | **Google Find Hub trackers** | 🧪 | Experimental. Needs a self-hosted service, see the [setup guide](https://github.com/parawanderer/OpenTagViewer/wiki/%5BGoogle%5D-How-To:-Find-Hub-Trackers). An on-device version is [#257](https://github.com/parawanderer/OpenTagViewer/issues/257) |
-| **Tile, Samsung SmartTag** | ❌ | Different networks entirely, with nothing in common with Apple's. |
+| **Samsung SmartTag** | 🧪 | Experimental, in this fork. Sign in under Settings → Samsung SmartTag. Shows the last known location and Samsung's own history, and can ring a tag through a Galaxy phone or tablet near it. No location for tags with end-to-end encryption turned on |
+| **Tile** | ❌ | A different network entirely, with nothing in common with Apple's. |
 
 
 ## How To Use 📖

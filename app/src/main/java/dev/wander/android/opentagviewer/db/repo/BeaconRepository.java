@@ -32,6 +32,7 @@ import dev.wander.android.opentagviewer.python.AppDependencies;
 import dev.wander.android.opentagviewer.python.ChaquopyPlistToAccessoryJsonConverter;
 import dev.wander.android.opentagviewer.python.FetchResult;
 import dev.wander.android.opentagviewer.python.icloud.AccessoryRecords;
+import dev.wander.android.opentagviewer.source.ExternalAccessory;
 import dev.wander.android.opentagviewer.util.parse.NamingRecordEditor;
 import dev.wander.android.opentagviewer.python.PlistToAccessoryJsonConverter;
 import dev.wander.android.opentagviewer.util.BeaconLocationReportHasher;
@@ -513,6 +514,10 @@ public class BeaconRepository {
 
             for (final AccessoryRequest request : requests) {
                 final OwnedBeacon row = dao.getById(request.getBeaconId());
+                // The slow part is Apple's key search, and a tag of another network has none
+                if (row != null && ExternalAccessory.hasNoAppleKeys(row.accessoryJson)) {
+                    continue;
+                }
                 // **Both, and the later one wins.** The export's record is frozen at import;
                 // the accessory state carries the alignment the last fetch actually reached.
                 // Reading only the record showed the banner on every refresh for anybody whose

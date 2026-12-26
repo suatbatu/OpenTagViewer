@@ -16,6 +16,9 @@ public final class AppKeyStoreConstants {
      */
     public static final String KEYSTORE_ALIAS_KEYCHAIN = "keychain_membership";
 
-    /** The Google Find Hub service's API token and HTTP password - see ExtraSourcesSettings. */
+    /**
+     * The Google Find Hub service's API token and HTTP password, and the Samsung sign-in - see
+     * ExtraSourcesSettings.
+     */
     public static final String KEYSTORE_ALIAS_EXTRA_SOURCES = "extra_sources";
 }

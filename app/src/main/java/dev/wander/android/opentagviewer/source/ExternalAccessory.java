@@ -14,7 +14,7 @@ import java.util.Locale;
 import java.util.function.Function;
 
 /**
- * The accessory JSON of the two kinds of device the extra sources add.
+ * The accessory JSON of the three kinds of device the extra sources add.
  *
  * <ul>
  *   <li>OpenHaystack keys are FindMy.py's own {@code custom_rolling_key_accessory}, so everything
@@ -23,11 +23,13 @@ import java.util.function.Function;
  *   searches all of them on each fetch.</li>
  *   <li>A Google Find Hub tracker is {@code google_find_hub}: it has no Apple keys at all, and
  *   the Apple paths must never be handed one (FindMy.py raises on an unknown type).</li>
+ *   <li>A Samsung SmartTag is {@code samsung_smarttag}, and has no Apple keys either.</li>
  * </ul>
  */
 public final class ExternalAccessory {
     public static final String TYPE_OPENHAYSTACK = "custom_rolling_key_accessory";
     public static final String TYPE_GOOGLE = "google_find_hub";
+    public static final String TYPE_SAMSUNG = "samsung_smarttag";
 
     private ExternalAccessory() {
     }
@@ -47,6 +49,17 @@ public final class ExternalAccessory {
         return o != null && TYPE_GOOGLE.equals(o.optString("type"));
     }
 
+    public static boolean isSamsung(@Nullable final String accessoryJson) {
+        final JSONObject o = parse(accessoryJson);
+        return o != null && TYPE_SAMSUNG.equals(o.optString("type"));
+    }
+
+    /** Whether this device is on another network entirely, so nothing of Apple's applies to it. */
+    public static boolean hasNoAppleKeys(@Nullable final String accessoryJson) {
+        final JSONObject o = parse(accessoryJson);
+        return o != null && (TYPE_GOOGLE.equals(o.optString("type")) || TYPE_SAMSUNG.equals(o.optString("type")));
+    }
+
     public static boolean isOpenHaystack(@Nullable final String accessoryJson) {
         final JSONObject o = parse(accessoryJson);
         return o != null && TYPE_OPENHAYSTACK.equals(o.optString("type"));
@@ -57,6 +70,13 @@ public final class ExternalAccessory {
     public static String googleId(@Nullable final String accessoryJson) {
         final JSONObject o = parse(accessoryJson);
         return o == null ? null : o.optString("google_id", null);
+    }
+
+    /** The SmartThings device id of a SmartTag. */
+    @Nullable
+    public static String samsungId(@Nullable final String accessoryJson) {
+        final JSONObject o = parse(accessoryJson);
+        return o == null ? null : o.optString("samsung_id", null);
     }
 
     /**
@@ -98,6 +118,19 @@ public final class ExternalAccessory {
                     .put("identifier", id)
                     .put("name", name)
                     .put("private_keys", new JSONArray(privateKeysHex))
+                    .toString();
+        } catch (final JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public static String newSamsung(final String samsungId, final String name) {
+        try {
+            return new JSONObject()
+                    .put("type", TYPE_SAMSUNG)
+                    .put("identifier", "samsung-" + samsungId)
+                    .put("name", name)
+                    .put("samsung_id", samsungId)
                     .toString();
         } catch (final JSONException e) {
             throw new IllegalStateException(e);

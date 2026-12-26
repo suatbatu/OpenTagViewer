@@ -201,6 +201,26 @@
             android:name=".ExtraSourcesSettingsActivity"
             android:exported="false"
             android:theme="@style/Theme.OpenTagViewer.GenericGreyishActivity" />
+        <!--
+            Exported, and singleTask, for the end of the Samsung sign-in: Samsung sends the browser
+            to this address, meant for its Windows app. singleTask so that the answer reaches the
+            screen that is waiting for it, and closes the browser tab lying over that screen. The
+            host has to stay the one in SamsungAccount.REDIRECT_URI.
+        -->
+        <activity
+            android:name=".SamsungAccountActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.OpenTagViewer.GenericGreyishActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="s-1-15-2-4027708247-2189610-1983755848-2937435718-1578786913-2158692839-1974417358"
+                    android:scheme="ms-app" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".ICloudLinkActivity"
             android:exported="false"

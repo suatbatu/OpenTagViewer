@@ -8,6 +8,7 @@
         <variable name="handleClickBack" type="Runnable" />
         <variable name="onClickICloudLink" type="Runnable" />
         <variable name="onClickExtraSources" type="Runnable" />
+        <variable name="onClickSamsung" type="Runnable" />
         <variable name="iCloudLinkSubtitle" type="String" />
         <variable name="onClickAppUpdates" type="Runnable" />
         <variable name="appUpdatesSubtitle" type="String" />
@@ -124,6 +125,14 @@
                 app:onClick="@{onClickExtraSources}"
                 app:sectionSubtitle="@{@string/settings_google_find_hub_subtitle}"
                 app:title="@{@string/settings_google_find_hub}" />
+
+            <include
+                android:id="@+id/settings_samsung"
+                layout="@layout/settings_item_clickable"
+                app:icon="@{@drawable/devices_24px}"
+                app:onClick="@{onClickSamsung}"
+                app:sectionSubtitle="@{@string/settings_samsung_subtitle}"
+                app:title="@{@string/settings_samsung}" />
 
             <com.google.android.material.divider.MaterialDivider
                 android:id="@+id/settings_accounts_divider"

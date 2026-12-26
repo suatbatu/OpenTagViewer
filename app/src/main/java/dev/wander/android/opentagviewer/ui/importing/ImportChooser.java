@@ -23,7 +23,7 @@ import dev.wander.android.opentagviewer.R;
  * the menus short, and both screens use this class so they cannot drift apart.
  *
  * <p><b>Rows, not a plain list.</b> Bare text items in a dialog read as a paragraph rather than
- * as three things to tap, so each choice is drawn like Settings' rows: an icon, a title, and a
+ * as things to tap, so each choice is drawn like Settings' rows: an icon, a title, and a
  * line saying what it is.
  */
 public final class ImportChooser {
@@ -35,6 +35,8 @@ public final class ImportChooser {
         void openHaystackKeys();
 
         void googleFindHub();
+
+        void samsungSmartTags();
     }
 
     private ImportChooser() {
@@ -44,6 +46,7 @@ public final class ImportChooser {
     static final int EXPORTER_ZIP = 0;
     static final int OPENHAYSTACK_KEYS = 1;
     static final int GOOGLE_FIND_HUB = 2;
+    static final int SAMSUNG_SMARTTAGS = 3;
 
     private static final class Choice {
         final int icon;
@@ -64,6 +67,8 @@ public final class ImportChooser {
                     R.string.import_choice_openhaystack_subtitle),
             new Choice(R.drawable.host_24px, R.string.import_choice_google,
                     R.string.import_choice_google_subtitle),
+            new Choice(R.drawable.devices_24px, R.string.settings_samsung,
+                    R.string.settings_samsung_subtitle),
     };
 
     public static AlertDialog show(final Context context, final Choices choices) {
@@ -98,6 +103,9 @@ public final class ImportChooser {
                             break;
                         case GOOGLE_FIND_HUB:
                             choices.googleFindHub();
+                            break;
+                        case SAMSUNG_SMARTTAGS:
+                            choices.samsungSmartTags();
                             break;
                         default:
                             break;

@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
 
 import dev.wander.android.opentagviewer.data.model.BeaconLocationReport;
 import dev.wander.android.opentagviewer.db.room.entity.LocationReport;
@@ -57,12 +58,37 @@ public class ReportSourcesTest {
         }
     }
 
+    /** The Samsung account, noting what it was asked. */
+    private static final class FakeSamsung implements ReportSources.Samsung {
+        BeaconLocationReport last;
+        final List<BeaconLocationReport> history = new ArrayList<>();
+        final List<String> asked = new ArrayList<>();
+        boolean failing;
+
+        @Override
+        public BeaconLocationReport lastPosition(final String tagId) throws Exception {
+            this.asked.add("last " + tagId);
+            if (this.failing) {
+                throw new IOException("service down");
+            }
+            return this.last;
+        }
+
+        @Override
+        public List<BeaconLocationReport> history(final String tagId, final long fromMs, final long toMs) {
+            this.asked.add("history " + tagId);
+            return new ArrayList<>(this.history);
+        }
+    }
+
     private final FakeGoogle google = new FakeGoogle();
+    private final FakeSamsung samsung = new FakeSamsung();
     private final AtomicLong clock = new AtomicLong(NOW);
     private final Map<String, Long> firstLocates = new HashMap<>();
 
     private ReportSources sources(final boolean configured, final Map<String, String> links) {
-        return new ReportSources(() -> configured, links::get, this.google, this.clock::get, this.firstLocates);
+        return new ReportSources(() -> configured, links::get, this.google, this.samsung, this.clock::get,
+                this.firstLocates);
     }
 
     private static FetchResult appleResult(final String beaconId, final BeaconLocationReport... reports) {
@@ -228,5 +254,62 @@ public class ReportSourcesTest {
 
         assertFalse(withGoogle.getExhaustedWideSearch().contains("tag"));
         assertTrue(withoutGoogle.getExhaustedWideSearch().contains("tag"));
+    }
+
+    // --- Samsung SmartTags --------------------------------------------------------------------------
+
+    private static final String SMART_TAG = ExternalAccessory.newSamsung("s1", "Keys");
+
+    private List<Long> samsungTimes(final long sinceMs, final long untilMs) {
+        final Observable<FetchResult> apple = Observable.error(new AssertionError("Apple was asked"));
+        return this.sources(true, Map.of("samsung-s1", "g1"))
+                .fetch(new AccessoryRequest("samsung-s1", SMART_TAG), sinceMs, untilMs, true, apple)
+                .blockingFirst().getReports().get("samsung-s1").stream()
+                .map(BeaconLocationReport::getTimestamp).collect(Collectors.toList());
+    }
+
+    /** The refresh every minute: one request, and the answer counts however old it is. */
+    @Test
+    public void aSmartTagsLastPositionIsShownWhateverItsAge() {
+        this.samsung.last = report(NOW - 90 * HOUR, LocationReport.PROVENANCE_SAMSUNG);
+
+        assertEquals(List.of(NOW - 90 * HOUR), this.samsungTimes(NOW - HOUR, NOW));
+        assertEquals(List.of("last s1"), this.samsung.asked);
+        assertEquals(0, this.google.locates);
+    }
+
+    @Test
+    public void aWholeDayOfASmartTagIncludesSamsungsHistoryOnce() {
+        this.samsung.last = report(NOW - HOUR, LocationReport.PROVENANCE_SAMSUNG);
+        this.samsung.history.add(report(NOW - 5 * HOUR, LocationReport.PROVENANCE_SAMSUNG));
+        this.samsung.history.add(report(NOW - HOUR, LocationReport.PROVENANCE_SAMSUNG));
+
+        assertEquals(List.of(NOW - 5 * HOUR, NOW - HOUR), this.samsungTimes(NOW - 24 * HOUR, NOW));
+    }
+
+    @Test
+    public void anEarlierDayLeavesOutWhereTheSmartTagIsNow() {
+        this.samsung.last = report(NOW - HOUR, LocationReport.PROVENANCE_SAMSUNG);
+
+        assertEquals(List.of(), this.samsungTimes(NOW - 72 * HOUR, NOW - 48 * HOUR));
+    }
+
+    @Test
+    public void samsungFailingIsAnEmptyAnswerAndNotAnError() {
+        this.samsung.failing = true;
+        assertEquals(List.of(), this.samsungTimes(NOW - HOUR, NOW));
+        this.samsung.failing = false;
+        assertEquals("A tag never located", List.of(), this.samsungTimes(NOW - HOUR, NOW));
+    }
+
+    @Test
+    public void theThreeKindsOfTagAreToldApart() {
+        assertTrue(ExternalAccessory.isSamsung(SMART_TAG));
+        assertFalse(ExternalAccessory.isGoogle(SMART_TAG));
+        assertEquals("s1", ExternalAccessory.samsungId(SMART_TAG));
+        assertTrue(ExternalAccessory.hasNoAppleKeys(SMART_TAG));
+        assertTrue(ExternalAccessory.hasNoAppleKeys(ExternalAccessory.newGoogle("g1", "Keys")));
+        assertFalse(ExternalAccessory.hasNoAppleKeys(APPLE_TAG));
+        assertFalse(ExternalAccessory.hasNoAppleKeys(null));
     }
 }

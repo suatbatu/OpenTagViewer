@@ -52,12 +52,18 @@ public class BleSoundTriggerResult {
     }
 
     /**
-     * Whether this attempt left something sounding that can be told to stop. DULT and FMDN have a
-     * stop command; an AirTag stops by itself, so asking it costs a connection for nothing.
+     * Whether this attempt left something sounding that can be told to stop. DULT, FMDN and
+     * Samsung have a stop command; an AirTag stops by itself, so asking it costs a connection for nothing.
      */
     public boolean hasStopCommand() {
         return this.status == BleSoundTriggerStatus.SUCCESS
                 && (BleGattSoundTrigger.PROTOCOL_DULT.equals(this.protocol)
-                || FmdnRingTrigger.PROTOCOL.equals(this.protocol));
+                || FmdnRingTrigger.PROTOCOL.equals(this.protocol)
+                || this.wasOnlyRequested());
+    }
+
+    /** Whether the ring was handed to Samsung, so that SUCCESS does not mean the tag is sounding. */
+    public boolean wasOnlyRequested() {
+        return SamsungRingTrigger.PROTOCOL.equals(this.protocol);
     }
 }

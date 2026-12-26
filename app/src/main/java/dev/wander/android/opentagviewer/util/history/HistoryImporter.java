@@ -226,7 +226,8 @@ public final class HistoryImporter implements HistoryArchiveImporter {
         final String read = row.get(PROVENANCE);
 
         if (LocationReport.PROVENANCE_APPLE.equals(read)
-                || LocationReport.PROVENANCE_LOCAL.equals(read)) {
+                || LocationReport.PROVENANCE_LOCAL.equals(read)
+                || LocationReport.PROVENANCE_SAMSUNG.equals(read)) {
             return read;
         }
         return null;

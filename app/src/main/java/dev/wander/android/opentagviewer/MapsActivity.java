@@ -110,6 +110,7 @@ import dev.wander.android.opentagviewer.db.util.BeaconCombinerUtil;
 import dev.wander.android.opentagviewer.source.ExternalAccessory;
 import dev.wander.android.opentagviewer.source.ExtraSourcesSettings;
 import dev.wander.android.opentagviewer.source.ReportSources;
+import dev.wander.android.opentagviewer.source.samsung.SamsungTags;
 import dev.wander.android.opentagviewer.python.AccessoryRequest;
 import dev.wander.android.opentagviewer.python.FetchResult;
 import dev.wander.android.opentagviewer.python.icloud.ICloudFailures;
@@ -805,7 +806,8 @@ public class MapsActivity extends AppCompatActivity implements IMapProvider.OnMa
             if (accessoryJson == null || accessoryJson.isEmpty()) continue;
             if (ExternalAccessory.isGoogle(accessoryJson)) {
                 googleIdByBeaconId.put(entry.getKey(), ExternalAccessory.googleId(accessoryJson));
-            } else {
+            } else if (!ExternalAccessory.isSamsung(accessoryJson)) {
+                // A SmartTag advertises nothing this app can recognise it by
                 accessoryJsonByBeaconId.put(entry.getKey(), accessoryJson);
             }
         }
@@ -1140,6 +1142,11 @@ public class MapsActivity extends AppCompatActivity implements IMapProvider.OnMa
                     @Override
                     public void googleFindHub() {
                         MapsActivity.this.externalImporter.importFromGoogle();
+                    }
+
+                    @Override
+                    public void samsungSmartTags() {
+                        MapsActivity.this.externalImporter.importFromSamsung();
                     }
                 });
             } else if (itemId == R.id.settings) {
@@ -1804,7 +1811,11 @@ public class MapsActivity extends AppCompatActivity implements IMapProvider.OnMa
             return;
         }
 
-        if (!BlePermissions.granted(this)) {
+        // A SmartTag is rung through Samsung, so it needs no Bluetooth of this phone
+        final BeaconData toRing = this.beacons.get(beaconId);
+        final boolean throughSamsung = toRing != null
+                && ExternalAccessory.isSamsung(toRing.getInfo().getOwnedBeaconAccessoryJson());
+        if (!throughSamsung && !BlePermissions.granted(this)) {
             Log.d(TAG, "Requesting BLE permission(s) before starting continuous ping for beaconId=" + beaconId);
             this.ringPermissionRequestBeaconId = beaconId;
             ActivityCompat.requestPermissions(this, BlePermissions.required(), RING_PERMISSION_REQUEST_CODE);
@@ -1897,13 +1908,16 @@ public class MapsActivity extends AppCompatActivity implements IMapProvider.OnMa
             }
             // The loop retries quietly, which used to hide why a ring never happens (a tracker
             // refusing the request, a missing sound service). Say so - once per distinct reason.
-            // Google trackers only, while that path is experimental: the message is diagnostic
-            // English, and the Find My path already reports through the card's label
+            // Google and Samsung only, while those paths are experimental: the message is
+            // diagnostic English, and the Find My path already reports through the card's label
             final String reason = update.getResult().getMessage();
             final BeaconData ringing = this.beacons.get(beaconId);
-            final boolean google = ringing != null
-                    && ExternalAccessory.isGoogle(ringing.getInfo().getOwnedBeaconAccessoryJson());
-            if (google && (status == BleSoundTriggerStatus.FAILED || status == BleSoundTriggerStatus.NO_SOUND_SERVICE)
+            final boolean experimental = ringing != null
+                    && ExternalAccessory.hasNoAppleKeys(ringing.getInfo().getOwnedBeaconAccessoryJson());
+            if (update.getResult().wasOnlyRequested()) {
+                Toast.makeText(this, R.string.samsung_ring_requested_detail, LENGTH_LONG).show();
+            }
+            if (experimental && (status == BleSoundTriggerStatus.FAILED || status == BleSoundTriggerStatus.NO_SOUND_SERVICE)
                     && reason != null && !reason.equals(this.lastRingFailureShown)) {
                 this.lastRingFailureShown = reason;
                 Toast.makeText(this, this.getString(R.string.ring_failed_reason, reason), LENGTH_LONG).show();
@@ -1924,7 +1938,10 @@ public class MapsActivity extends AppCompatActivity implements IMapProvider.OnMa
                 labelRes = R.string.ring_status_triggering;
                 break;
             case DONE:
+                // For Samsung "Stop" rather than "Ringing!": it was asked to ring, and this phone
+                // cannot tell whether it does
                 labelRes = update.getResult().getStatus() == BleSoundTriggerStatus.SUCCESS
+                        && !update.getResult().wasOnlyRequested()
                         ? R.string.ring_status_success
                         : R.string.stop_ringing;
                 break;
@@ -2839,7 +2856,8 @@ public class MapsActivity extends AppCompatActivity implements IMapProvider.OnMa
             // redraw rather than once, so a permission grant or revocation while the screen is
             // open is reflected without needing anything else to notice.
             final View ringButtonContainer = v.findViewById(R.id.device_ring_button_container);
-            ringButtonContainer.setVisibility(canRing ? VISIBLE : GONE);
+            ringButtonContainer.setVisibility(canRing
+                    || ExternalAccessory.isSamsung(beacon.getOwnedBeaconAccessoryJson()) ? VISIBLE : GONE);
 
             // the title
             TextView deviceNameView = v.findViewById(R.id.device_name);
@@ -2884,11 +2902,16 @@ public class MapsActivity extends AppCompatActivity implements IMapProvider.OnMa
                         now,
                         DateUtils.MINUTE_IN_MILLIS
                 ).toString();
-                // Only Google is named: Apple is every other card's source, and labelling all of
-                // them would change the row for everyone who never set Google up
-                final String source = LocationReport.PROVENANCE_GOOGLE.equals(lastLocation.getProvenance())
-                        ? this.getString(R.string.source_google)
-                        : null;
+                // Only Google and Samsung are named: Apple is every other card's source, and
+                // labelling all of them would change the row for everyone who never set those up
+                final String source;
+                if (LocationReport.PROVENANCE_GOOGLE.equals(lastLocation.getProvenance())) {
+                    source = this.getString(R.string.source_google);
+                } else if (LocationReport.PROVENANCE_SAMSUNG.equals(lastLocation.getProvenance())) {
+                    source = this.getString(R.string.source_samsung);
+                } else {
+                    source = null;
+                }
                 final String updated = this.getString(R.string.last_updated_x, timeAgo);
                 deviceLastUpdate.setText(source == null ? updated : updated + " · " + source);
                 // Nothing live to pulse for once the sighting has aged out, and no battery
@@ -3205,6 +3228,10 @@ public class MapsActivity extends AppCompatActivity implements IMapProvider.OnMa
 
     private void markFetchFinished() {
         this.longFetchBannerHandler.post(() -> {
+            // Said here because nothing else would: the tags stay on the map where they were
+            if (SamsungTags.refusalToTell()) {
+                Toast.makeText(this, R.string.samsung_sign_in_refused, LENGTH_LONG).show();
+            }
             if (!this.bannerState.fetchFinished()) {
                 return;
             }

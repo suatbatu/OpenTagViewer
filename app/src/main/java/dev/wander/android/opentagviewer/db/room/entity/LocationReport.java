@@ -115,4 +115,7 @@ public class LocationReport {
      * (see {@code source/ExtraSourcesApi}).
      */
     public static final String PROVENANCE_GOOGLE = "google";
+
+    /** Reported by Samsung's Find network (see {@code source/samsung/SmartThingsClient}). */
+    public static final String PROVENANCE_SAMSUNG = "samsung";
 }

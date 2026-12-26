@@ -20,6 +20,7 @@ import dev.wander.android.opentagviewer.data.model.BeaconLocationReport;
 import dev.wander.android.opentagviewer.python.AccessoryRequest;
 import dev.wander.android.opentagviewer.python.FetchResult;
 import dev.wander.android.opentagviewer.python.PythonAppleService;
+import dev.wander.android.opentagviewer.source.samsung.SamsungTags;
 import io.reactivex.rxjava3.core.Observable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
 
@@ -31,6 +32,7 @@ import io.reactivex.rxjava3.schedulers.Schedulers;
  * <ul>
  *   <li>Apple-paired accessories and OpenHaystack keys: the signed-in Apple account, as before.</li>
  *   <li>Google trackers, and any device linked to one: googlefind.</li>
+ *   <li>Samsung SmartTags: the signed-in Samsung account.</li>
  * </ul>
  */
 public final class ReportSources {
@@ -52,9 +54,24 @@ public final class ReportSources {
         List<BeaconLocationReport> reports(String googleId, long sinceMs) throws Exception;
     }
 
+    /** The SmartTag calls this class makes. Real: {@link SamsungTags}. */
+    interface Samsung {
+        @Nullable
+        BeaconLocationReport lastPosition(String tagId) throws Exception;
+
+        List<BeaconLocationReport> history(String tagId, long fromMs, long toMs);
+    }
+
+    /**
+     * A request for a whole day or more is worth Samsung's history as well. The refresh every
+     * minute asks for less, and there the last position is all there is to gain.
+     */
+    private static final long SAMSUNG_HISTORY_FROM_MS = 23 * 3_600_000L;
+
     private final BooleanSupplier googleConfigured;
     private final Function<String, String> linkedGoogleId;
     private final Google google;
+    private final Samsung samsung;
     private final LongSupplier clock;
     private final Map<String, Long> lastFirstLocate;
 
@@ -64,10 +81,12 @@ public final class ReportSources {
      * decision is tested on the JVM - see {@code ReportSourcesTest}.
      */
     ReportSources(final BooleanSupplier googleConfigured, final Function<String, String> linkedGoogleId,
-                  final Google google, final LongSupplier clock, final Map<String, Long> lastFirstLocate) {
+                  final Google google, final Samsung samsung, final LongSupplier clock,
+                  final Map<String, Long> lastFirstLocate) {
         this.googleConfigured = googleConfigured;
         this.linkedGoogleId = linkedGoogleId;
         this.google = google;
+        this.samsung = samsung;
         this.clock = clock;
         this.lastFirstLocate = lastFirstLocate;
     }
@@ -76,6 +95,7 @@ public final class ReportSources {
         final ExtraSourcesSettings settings = new ExtraSourcesSettings(context);
         final SourceLinks links = new SourceLinks(context);
         final ExtraSourcesApi api = new ExtraSourcesApi(settings);
+        final SamsungTags samsungTags = new SamsungTags(context);
         return new ReportSources(settings::isGoogleConfigured, links::googleId, new Google() {
             @Override
             public void locate(final String googleId, final int waitS) throws Exception {
@@ -85,6 +105,16 @@ public final class ReportSources {
             @Override
             public List<BeaconLocationReport> reports(final String googleId, final long sinceMs) throws Exception {
                 return api.googleReports(googleId, sinceMs);
+            }
+        }, new Samsung() {
+            @Override
+            public BeaconLocationReport lastPosition(final String tagId) throws Exception {
+                return samsungTags.lastPosition(tagId);
+            }
+
+            @Override
+            public List<BeaconLocationReport> history(final String tagId, final long fromMs, final long toMs) {
+                return samsungTags.history(tagId, fromMs, toMs);
             }
         }, System::currentTimeMillis, LAST_FIRST_LOCATE);
     }
@@ -104,6 +134,10 @@ public final class ReportSources {
                                          @Nullable final Observable<FetchResult> appleFetch) {
         final String beaconId = request.getBeaconId();
         final String json = request.getAccessoryJson();
+
+        if (ExternalAccessory.isSamsung(json)) {
+            return this.fromSamsung(beaconId, ExternalAccessory.samsungId(json), sinceMs, untilMs);
+        }
 
         final Observable<FetchResult> apple;
         if (ExternalAccessory.isGoogle(json)) {
@@ -169,6 +203,30 @@ public final class ReportSources {
                     return new ArrayList<>();
                 }),
                 (fromApple, fromGoogle) -> merge(beaconId, fromApple, fromGoogle));
+    }
+
+    /**
+     * A SmartTag's reports. Never errors: what the screens do with a failed fetch is about the
+     * Apple account. A sign-in Samsung refuses is said through {@link SamsungTags#refusalToTell}.
+     */
+    private Observable<FetchResult> fromSamsung(final String beaconId, @Nullable final String tagId,
+                                                final long sinceMs, final long untilMs) {
+        if (tagId == null) return Observable.just(empty(beaconId));
+        return Observable.fromCallable(() -> {
+            final List<BeaconLocationReport> reports = new ArrayList<>();
+            // Whatever its age: like Google's, it can be days old and is still where the tag is
+            final BeaconLocationReport last = this.samsung.lastPosition(tagId);
+            if (untilMs - sinceMs >= SAMSUNG_HISTORY_FROM_MS) {
+                for (final BeaconLocationReport report : this.samsung.history(tagId, sinceMs, untilMs)) {
+                    if (last == null || report.getTimestamp() != last.getTimestamp()) reports.add(report);
+                }
+            }
+            if (last != null && last.getTimestamp() <= untilMs) reports.add(last);
+            return withReports(beaconId, reports);
+        }).onErrorReturn(e -> {
+            Log.w(TAG, "Samsung reports failed for " + beaconId + ": " + e.getMessage());
+            return empty(beaconId);
+        }).subscribeOn(Schedulers.io());
     }
 
     private static FetchResult empty(final String beaconId) {

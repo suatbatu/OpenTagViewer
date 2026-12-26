@@ -486,4 +486,20 @@ Als Apple het verzoek simpelweg weigerde, is even wachten en opnieuw proberen he
     <string name="erase_all_data_confirm_message">Alle tags op deze telefoon worden verwijderd, met hun sleutels en locatiegeschiedenis, samen met de imports waar ze vandaan kwamen en de iCloud-koppeling. Je wordt uitgelogd bij je Apple-account. Je instellingen blijven bewaard.\n\nDit kan niet ongedaan worden gemaakt. Een tag die uit een bestand is geïmporteerd, komt alleen terug door dat bestand opnieuw te importeren.\n\nDe app wordt hiermee niet uit je Apple-account verwijderd. Dat moet op een Apple-apparaat gebeuren.</string>
     <string name="erase_all_data_confirm_button">Wissen</string>
     <string name="error_erasing_data">Niet alles op deze telefoon kon worden gewist, dus je bent nog ingelogd. Je tags zijn er nog, maar de iCloud-koppeling is mogelijk al verwijderd. Probeer het opnieuw.</string>
+    <string name="settings_samsung">Samsung SmartTag (experimenteel)</string>
+    <string name="settings_samsung_subtitle">Tags in je Samsung-account</string>
+    <string name="samsung_explainer">Toont de SmartTags van je Samsung-account op dezelfde kaart. Je logt in op de pagina van Samsung in je browser, dus deze app ziet je wachtwoord nooit. Samsung biedt hier geen officiële manier voor, dus het kan op elk moment stoppen met werken.</string>
+    <string name="samsung_not_signed_in">Niet ingelogd</string>
+    <string name="samsung_signed_in_as">Ingelogd als %1$s</string>
+    <string name="samsung_sign_in">Inloggen bij Samsung</string>
+    <string name="samsung_sign_out">Uitloggen bij Samsung</string>
+    <string name="samsung_opening_sign_in">Inlogpagina van Samsung openen…</string>
+    <string name="samsung_finishing_sign_in">Inloggen voltooien…</string>
+    <string name="samsung_sign_in_failed">Inloggen bij Samsung mislukt: %1$s</string>
+    <string name="samsung_sign_in_refused">Samsung accepteert de login niet meer, dus je SmartTags worden niet bijgewerkt. Log uit en weer in via Instellingen → Samsung SmartTag.</string>
+    <string name="samsung_add_tags">SmartTags toevoegen</string>
+    <string name="samsung_no_tags">Er zijn geen SmartTags in dit Samsung-account</string>
+    <string name="samsung_list_failed">Je SmartTags konden niet worden geladen: %1$s</string>
+    <string name="samsung_tag_encrypted">%1$s (versleuteld: kan rinkelen, geen locatie)</string>
+    <string name="samsung_ring_requested_detail">Samsung gevraagd de tag te laten rinkelen. Hij klinkt zodra een Galaxy-telefoon of -tablet in de buurt dat doorgeeft.</string>
 </resources>

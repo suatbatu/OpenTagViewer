@@ -13,14 +13,15 @@ import java.util.Set;
 import dev.wander.android.opentagviewer.util.android.AppCryptographyUtil;
 
 /**
- * Where the extra location source lives: a Google Find Hub service (googlefind) for Google
- * trackers.
+ * Where the extra location sources live: a Google Find Hub service (googlefind) for Google
+ * trackers, and the Samsung account whose SmartTags are shown.
  *
  * <p>SharedPreferences rather than the app's DataStore: these are read synchronously from the
  * fetch path, which runs on Rx worker threads and has no reason to wait on a Flowable.
  *
  * <p>The API token and the HTTP password are encrypted with a keystore key, like the Apple
- * session: the token reads every location the service holds.
+ * session: the token reads every location the service holds. So is everything of the Samsung
+ * sign-in, whose grant is as good as the account's password.
  */
 public final class ExtraSourcesSettings {
     private static final String TAG = ExtraSourcesSettings.class.getSimpleName();
@@ -30,7 +31,13 @@ public final class ExtraSourcesSettings {
     public static final String GOOGLE_USER = "google_user";
     public static final String GOOGLE_PASSWORD = "google_password";
 
-    private static final Set<String> SECRETS = Set.of(GOOGLE_TOKEN, GOOGLE_PASSWORD);
+    /** The sign-in itself, one that is under way, and the id both present to Samsung as a device. */
+    public static final String SAMSUNG_GRANT = "samsung_grant";
+    public static final String SAMSUNG_PENDING = "samsung_pending";
+    public static final String SAMSUNG_DEVICE_ID = "samsung_device_id";
+
+    private static final Set<String> SECRETS = Set.of(
+            GOOGLE_TOKEN, GOOGLE_PASSWORD, SAMSUNG_GRANT, SAMSUNG_PENDING, SAMSUNG_DEVICE_ID);
     private static final String ENCRYPTED_SUFFIX = "_encrypted";
 
     private final SharedPreferences prefs;

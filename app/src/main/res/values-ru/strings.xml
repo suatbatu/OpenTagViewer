@@ -486,4 +486,20 @@
     <string name="erase_all_data_confirm_message">Все метки на этом телефоне будут удалены вместе с ключами и историей местоположений, а также импорты, из которых они получены, и привязка iCloud. Вы выйдете из учётной записи Apple. Настройки сохранятся.\n\nЭто нельзя отменить. Метка, импортированная из файла, вернётся только при повторном импорте этого файла.\n\nЭто не удаляет приложение из вашей учётной записи Apple. Это нужно сделать на устройстве Apple.</string>
     <string name="erase_all_data_confirm_button">Стереть</string>
     <string name="error_erasing_data">Не удалось стереть всё на этом телефоне, поэтому вы по-прежнему в учётной записи. Ваши метки на месте, но привязка iCloud, возможно, уже удалена. Попробуйте ещё раз.</string>
+    <string name="settings_samsung">Samsung SmartTag (экспериментально)</string>
+    <string name="settings_samsung_subtitle">Метки в вашем аккаунте Samsung</string>
+    <string name="samsung_explainer">Показывает метки SmartTag из вашего аккаунта Samsung на той же карте. Вход выполняется на странице Samsung в вашем браузере, поэтому приложение не видит ваш пароль. Официального способа Samsung не предлагает, так что это может перестать работать в любой момент.</string>
+    <string name="samsung_not_signed_in">Вход не выполнен</string>
+    <string name="samsung_signed_in_as">Выполнен вход: %1$s</string>
+    <string name="samsung_sign_in">Войти в Samsung</string>
+    <string name="samsung_sign_out">Выйти из Samsung</string>
+    <string name="samsung_opening_sign_in">Открывается страница входа Samsung…</string>
+    <string name="samsung_finishing_sign_in">Завершение входа…</string>
+    <string name="samsung_sign_in_failed">Не удалось войти в Samsung: %1$s</string>
+    <string name="samsung_sign_in_refused">Samsung больше не принимает этот вход, поэтому метки SmartTag не обновляются. Выйдите и войдите снова: Настройки → Samsung SmartTag.</string>
+    <string name="samsung_add_tags">Добавить SmartTag</string>
+    <string name="samsung_no_tags">В этом аккаунте Samsung нет меток SmartTag</string>
+    <string name="samsung_list_failed">Не удалось загрузить метки SmartTag: %1$s</string>
+    <string name="samsung_tag_encrypted">%1$s (шифрование: звук есть, места нет)</string>
+    <string name="samsung_ring_requested_detail">Запрос отправлен в Samsung. Метка зазвучит, когда его передаст телефон или планшет Galaxy рядом с ней.</string>
 </resources>

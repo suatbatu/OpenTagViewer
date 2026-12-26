@@ -1,6 +1,7 @@
 package dev.wander.android.opentagviewer.ui.importing;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.net.Uri;
 import android.util.Log;
 import android.widget.EditText;
@@ -16,9 +17,11 @@ import com.google.android.material.textfield.TextInputLayout;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.List;
 
 import dev.wander.android.opentagviewer.R;
+import dev.wander.android.opentagviewer.SamsungAccountActivity;
 import dev.wander.android.opentagviewer.db.repo.BeaconRepository;
 import dev.wander.android.opentagviewer.db.repo.model.ImportData;
 import dev.wander.android.opentagviewer.db.room.OpenTagViewerDatabase;
@@ -28,14 +31,16 @@ import dev.wander.android.opentagviewer.source.ExternalAccessory;
 import dev.wander.android.opentagviewer.source.ExtraSourcesApi;
 import dev.wander.android.opentagviewer.source.ExtraSourcesSettings;
 import dev.wander.android.opentagviewer.source.SourceLinks;
+import dev.wander.android.opentagviewer.source.samsung.SamsungTags;
+import dev.wander.android.opentagviewer.source.samsung.SmartTag;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Observable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
 
 /**
  * Adds devices that do not come from an Apple export: an OpenHaystack key from a
- * Macless-Haystack style {@code .keys} file, or a tracker of the Google Find Hub account; and
- * links a Google tracker to an existing device so both networks' reports land on one marker.
+ * Macless-Haystack style {@code .keys} file, a tracker of the Google Find Hub account, or the
+ * SmartTags of a Samsung account; and links a Google tracker to an existing device so both networks' reports land on one marker.
  *
  * <p>Stored as ordinary {@code OwnedBeacons} rows through {@link BeaconRepository#addNewImport},
  * so the list, the map and the history treat them like any imported tag.
@@ -91,6 +96,61 @@ public final class ExternalDeviceImporter {
             new SourceLinks(this.activity).setGoogleId(beaconId, device == null ? null : device.id);
             this.onChanged.run();
         }, true);
+    }
+
+    // ---- Samsung ----
+
+    /**
+     * Lists the SmartTags of the signed-in Samsung account, all ticked, and adds the ones left
+     * ticked. Adding one again updates it. Not signed in: opens the screen that signs in, which
+     * offers the tags itself once that is done.
+     */
+    public void importFromSamsung() {
+        final SamsungTags samsung = new SamsungTags(this.activity);
+        if (!samsung.isSignedIn()) {
+            this.activity.startActivity(new Intent(this.activity, SamsungAccountActivity.class));
+            return;
+        }
+        final var async = Observable.fromCallable(samsung::tags)
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(this::chooseSmartTags, error -> {
+                    Log.w(TAG, "Could not list SmartTags: " + error.getMessage());
+                    if (this.activity.isFinishing()) return;
+                    Toast.makeText(this.activity,
+                            this.activity.getString(R.string.samsung_list_failed, error.getMessage()),
+                            Toast.LENGTH_LONG).show();
+                });
+    }
+
+    private void chooseSmartTags(final List<SmartTag> tags) {
+        if (this.activity.isFinishing()) return;
+        if (tags.isEmpty()) {
+            Toast.makeText(this.activity, R.string.samsung_no_tags, Toast.LENGTH_LONG).show();
+            return;
+        }
+        final String[] names = new String[tags.size()];
+        final boolean[] ticked = new boolean[tags.size()];
+        for (int i = 0; i < names.length; i++) {
+            final SmartTag tag = tags.get(i);
+            names[i] = tag.encrypted
+                    ? this.activity.getString(R.string.samsung_tag_encrypted, tag.name) : tag.name;
+            ticked[i] = true;
+        }
+        new MaterialAlertDialogBuilder(this.activity)
+                .setTitle(R.string.samsung_add_tags)
+                .setMultiChoiceItems(names, ticked, (dialog, which, isTicked) -> ticked[which] = isTicked)
+                .setPositiveButton(R.string.add, (dialog, which) -> {
+                    final List<OwnedBeacon> chosen = new ArrayList<>();
+                    for (int i = 0; i < ticked.length; i++) {
+                        if (!ticked[i]) continue;
+                        final SmartTag tag = tags.get(i);
+                        chosen.add(beacon("samsung-" + tag.id, ExternalAccessory.newSamsung(tag.id, tag.name)));
+                    }
+                    if (!chosen.isEmpty()) this.insert(chosen, "samsung-smartthings");
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private interface Chosen<T> {
@@ -155,7 +215,21 @@ public final class ExternalDeviceImporter {
                 .show();
     }
 
+    private static OwnedBeacon beacon(final String id, final String accessoryJson) {
+        return OwnedBeacon.builder()
+                .id(id)
+                .version(VERSION)
+                .content(null)
+                .alignmentPlist(null)
+                .accessoryJson(accessoryJson)
+                .build();
+    }
+
     private void insert(final String id, final String accessoryJson, final String via) {
+        this.insert(List.of(beacon(id, accessoryJson)), via);
+    }
+
+    private void insert(final List<OwnedBeacon> beacons, final String via) {
         final long now = System.currentTimeMillis();
         final Import anImport = Import.builder()
                 .version(VERSION)
@@ -164,27 +238,20 @@ public final class ExternalDeviceImporter {
                 .sourceUser(null)
                 .exportedVia(via)
                 .build();
-        final OwnedBeacon beacon = OwnedBeacon.builder()
-                .id(id)
-                .version(VERSION)
-                .content(null)
-                .alignmentPlist(null)
-                .accessoryJson(accessoryJson)
-                .build();
         try {
             final var async = new BeaconRepository(OpenTagViewerDatabase.getInstance(this.activity.getApplicationContext()))
-                    .addNewImport(new ImportData(anImport, List.of(beacon), List.of()))
+                    .addNewImport(new ImportData(anImport, beacons, List.of()))
                     .subscribeOn(Schedulers.io())
                     .observeOn(AndroidSchedulers.mainThread())
                     .subscribe(done -> {
                         Toast.makeText(this.activity, R.string.device_added, Toast.LENGTH_SHORT).show();
                         this.onChanged.run();
                     }, error -> {
-                        Log.e(TAG, "Could not store " + id, error);
+                        Log.e(TAG, "Could not store " + via, error);
                         Toast.makeText(this.activity, R.string.device_add_failed, Toast.LENGTH_LONG).show();
                     });
         } catch (final Exception e) {
-            Log.e(TAG, "Could not store " + id, e);
+            Log.e(TAG, "Could not store " + via, e);
             Toast.makeText(this.activity, R.string.device_add_failed, Toast.LENGTH_LONG).show();
         }
     }

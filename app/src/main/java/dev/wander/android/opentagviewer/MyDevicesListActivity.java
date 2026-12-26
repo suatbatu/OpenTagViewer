@@ -205,7 +205,7 @@ public class MyDevicesListActivity extends AppCompatActivity {
             }
     );
 
-    /** OpenHaystack keys and Google trackers; the list is rebuilt once one is added. */
+    /** OpenHaystack keys, Google trackers and SmartTags; the list is rebuilt once one is added. */
     private final ExternalDeviceImporter externalImporter = new ExternalDeviceImporter(this, () -> {
         this.devicesListChanged = true;
         this.recreate();
@@ -675,6 +675,11 @@ public class MyDevicesListActivity extends AppCompatActivity {
                     @Override
                     public void googleFindHub() {
                         MyDevicesListActivity.this.externalImporter.importFromGoogle();
+                    }
+
+                    @Override
+                    public void samsungSmartTags() {
+                        MyDevicesListActivity.this.externalImporter.importFromSamsung();
                     }
                 });
                 return true;

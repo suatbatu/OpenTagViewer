@@ -970,7 +970,8 @@ public class DeviceInfoActivity extends AppCompatActivity
      * screen otherwise relies on.
      */
     private void onClickPlaySoundNearby() {
-        if (!BlePermissions.granted(this)) {
+        // A SmartTag is rung through Samsung, so it needs no Bluetooth of this phone
+        if (!ExternalAccessory.isSamsung(this.accessoryJson()) && !BlePermissions.granted(this)) {
             Log.d(TAG, "Requesting BLE permission(s) before playing sound nearby");
             ActivityCompat.requestPermissions(
                     this, BlePermissions.required(), PERMISSION_REQUEST_PLAY_SOUND_NEARBY);
@@ -1055,7 +1056,8 @@ public class DeviceInfoActivity extends AppCompatActivity
         final int messageRes;
         switch (result.getStatus()) {
             case SUCCESS:
-                messageRes = R.string.play_sound_success;
+                messageRes = result.wasOnlyRequested()
+                        ? R.string.samsung_ring_requested_detail : R.string.play_sound_success;
                 break;
             case NOT_NEARBY:
                 messageRes = R.string.play_sound_not_nearby;
@@ -1102,6 +1104,9 @@ public class DeviceInfoActivity extends AppCompatActivity
     private String knownDeviceType() {
         if (ExternalAccessory.isGoogle(this.accessoryJson())) {
             return this.getString(R.string.google_find_hub_tracker);
+        }
+        if (ExternalAccessory.isSamsung(this.accessoryJson())) {
+            return this.getString(R.string.samsung_smarttag);
         }
         if (this.beaconInformation.isCustomAccessory()) {
             return this.getString(R.string.custom_tag);
@@ -1227,9 +1232,10 @@ public class DeviceInfoActivity extends AppCompatActivity
         var popupMenu = new PopupMenu(this, button);
         popupMenu.getMenuInflater().inflate(R.menu.device_info_menu, popupMenu.getMenu());
 
-        // A Google tracker rings through FMDN (see RoutingSoundTrigger) and has nothing to link
+        // A Google tracker rings through FMDN (see RoutingSoundTrigger) and has nothing to link;
+        // a SmartTag's reports come from Samsung alone (see ReportSources)
         popupMenu.getMenu().findItem(R.id.device_link_google)
-                .setVisible(!ExternalAccessory.isGoogle(this.accessoryJson()));
+                .setVisible(!ExternalAccessory.hasNoAppleKeys(this.accessoryJson()));
 
         popupMenu.setOnMenuItemClickListener(menuItem -> {
             Log.d(TAG, "Device menu option " + menuItem.getTitle() + " was selected");
