@@ -130,10 +130,22 @@ final class SmartThingsClient {
 
     /** Positions recorded between the two times, oldest first. Samsung keeps about seven days. */
     List<BeaconLocationReport> history(final String tagId, final long fromMs, final long toMs) throws IOException {
-        final JSONObject answer = this.execute("SmartTag history", "GET", "/trackerapi",
-                "/trackers/" + tagId + "/geolocations?order=asc&isSummary=false&startTime=" + fromMs
-                        + "&endTime=" + toMs + "&limit=" + HISTORY_LIMIT, null, null);
-        return reports(answer);
+        final List<BeaconLocationReport> found = new ArrayList<>();
+        long startMs = fromMs;
+        for (int page = 0; page < MAX_PAGES; page++) {
+            final JSONObject answer = this.execute("SmartTag history", "GET", "/trackerapi",
+                    "/trackers/" + tagId + "/geolocations?order=asc&isSummary=false&startTime=" + startMs
+                            + "&endTime=" + toMs + "&limit=" + HISTORY_LIMIT, null, null);
+            final List<BeaconLocationReport> reports = reports(answer);
+            found.addAll(reports);
+
+            long newestMs = 0;
+            for (final BeaconLocationReport report : reports) newestMs = Math.max(newestMs, report.getTimestamp());
+            // A full page may have more behind it
+            if (positions(answer).size() < HISTORY_LIMIT || newestMs < startMs) break;
+            startMs = newestMs + 1;
+        }
+        return found;
     }
 
     /**
@@ -148,12 +160,15 @@ final class SmartThingsClient {
 
     // ---- reading positions ----
 
-    static List<BeaconLocationReport> reports(final JSONObject holder) {
+    private static List<JSONObject> positions(final JSONObject holder) {
         // The projects this is ported from disagree on the spelling, so both are read
-        final JSONArray positions = holder.optJSONArray("geolocations") != null
-                ? holder.optJSONArray("geolocations") : holder.optJSONArray("geoLocations");
+        return objects(holder.optJSONArray("geolocations") != null
+                ? holder.optJSONArray("geolocations") : holder.optJSONArray("geoLocations"));
+    }
+
+    static List<BeaconLocationReport> reports(final JSONObject holder) {
         final List<BeaconLocationReport> reports = new ArrayList<>();
-        for (final JSONObject position : objects(positions)) {
+        for (final JSONObject position : positions(holder)) {
             final double latitude = number(position, "latitude");
             final double longitude = number(position, "longitude");
             final long timeMs = position.optLong("lastUpdateTime");

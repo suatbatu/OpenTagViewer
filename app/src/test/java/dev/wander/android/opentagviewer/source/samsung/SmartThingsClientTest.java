@@ -7,6 +7,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
@@ -39,7 +40,8 @@ public class SmartThingsClientTest {
                 + "{\"installedAppId\":\"app-1\",\"ui\":{\"pluginId\":\"com.samsung.android.plugin.fme\"}}]}");
     }
 
-    private static JSONObject tag(final String id, final String owner, final String... sharedWith) {
+    private static JSONObject tag(final String id, final String owner, final String... sharedWith)
+            throws JSONException {
         final JSONArray members = new JSONArray();
         for (final String member : sharedWith) members.put(new JSONObject().put("saGuid", member));
         return new JSONObject().put("deviceId", id).put("label", "Name of " + id)
@@ -50,12 +52,13 @@ public class SmartThingsClientTest {
                         .put("e2eEncryption", new JSONObject().put("enabled", false))));
     }
 
-    private static JSONObject position(final Object latitude, final Object longitude, final long timeMs) {
+    private static JSONObject position(final Object latitude, final Object longitude, final long timeMs)
+            throws JSONException {
         return new JSONObject().put("latitude", latitude).put("longitude", longitude)
                 .put("accuracy", "12.6").put("lastUpdateTime", timeMs);
     }
 
-    private static String located(final String id, final JSONObject... positions) {
+    private static String located(final String id, final JSONObject... positions) throws JSONException {
         return new JSONObject().put("statusCode", 200).put("message", new JSONObject().put("items", new JSONArray()
                 .put(new JSONObject().put("deviceId", "someone-elses").put("geolocations",
                         new JSONArray().put(position("1", "1", FakeSamsung.NOW))))
@@ -142,6 +145,23 @@ public class SmartThingsClientTest {
         assertEquals("/trackerapi", asked.getString("uri"));
         assertEquals("/trackers/t1/geolocations?order=asc&isSummary=false&startTime=4000&endTime=9000&limit=500",
                 asked.getString("extraUri"));
+    }
+
+    @Test
+    public void aFullPageOfHistoryIsFollowedByTheNext() throws Exception {
+        this.samsung.answer(EXECUTE, request -> {
+            final JSONArray page = new JSONArray();
+            if (request.parameters().getString("extraUri").contains("startTime=501&")) {
+                page.put(position("41", "28", 900));
+            } else {
+                for (int time = 1; time <= 500; time++) page.put(position("41", "28", time));
+            }
+            return new SamsungHttp.Response(200, new JSONObject().put("statusCode", 200)
+                    .put("message", new JSONObject().put("geolocations", page)).toString());
+        });
+
+        assertEquals(501, this.client.history("t1", 0, 9000).size());
+        assertEquals(2, this.samsung.to(EXECUTE).size());
     }
 
     @Test

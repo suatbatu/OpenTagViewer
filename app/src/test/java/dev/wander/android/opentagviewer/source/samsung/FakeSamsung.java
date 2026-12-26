@@ -1,5 +1,6 @@
 package dev.wander.android.opentagviewer.source.samsung;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
@@ -70,13 +71,13 @@ final class FakeSamsung implements SamsungHttp {
         }
 
         /** What an execute call asked the Find app to do. */
-        JSONObject parameters() {
+        JSONObject parameters() throws JSONException {
             return new JSONObject(this.body).getJSONObject("parameters");
         }
     }
 
     interface Answer {
-        Response to(Request request) throws IOException;
+        Response to(Request request) throws Exception;
     }
 
     final KeyPair keys;
@@ -88,13 +89,13 @@ final class FakeSamsung implements SamsungHttp {
             final KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
             generator.initialize(2048);
             this.keys = generator.generateKeyPair();
+            this.answer(SamsungAccount.ENTRY_POINT_URL, 200, new JSONObject()
+                    .put("chkDoNum", 3)
+                    .put("pkiPublicKey", BASE64.encode(this.keys.getPublic().getEncoded()))
+                    .put("signInURI", "https://account.samsung.com/accounts/ANDROIDSDK/signInGate").toString());
         } catch (final Exception e) {
             throw new IllegalStateException(e);
         }
-        this.answer(SamsungAccount.ENTRY_POINT_URL, 200, new JSONObject()
-                .put("chkDoNum", 3)
-                .put("pkiPublicKey", BASE64.encode(this.keys.getPublic().getEncoded()))
-                .put("signInURI", "https://account.samsung.com/accounts/ANDROIDSDK/signInGate").toString());
         this.answer(AUTH + "/auth/oauth2/v2/authorize", 200, "{\"code\":\"st-code\"}");
         this.answer(AUTH + "/auth/oauth2/token", 200,
                 "{\"access_token\":\"st-token\",\"access_token_expires_in\":\"86400\"}");
@@ -115,7 +116,13 @@ final class FakeSamsung implements SamsungHttp {
         final Request request = new Request(method, url, headers, body);
         this.requests.add(request);
         final Answer answer = this.answers.get(request.address());
-        return answer == null ? new Response(404, "{}") : answer.to(request);
+        try {
+            return answer == null ? new Response(404, "{}") : answer.to(request);
+        } catch (final IOException e) {
+            throw e;
+        } catch (final Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     List<Request> to(final String address) {
