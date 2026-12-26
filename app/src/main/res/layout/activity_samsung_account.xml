@@ -74,7 +74,9 @@
                             android:layout_marginStart="12dp"
                             android:indeterminate="true"
                             android:visibility="gone"
+                            app:hideAnimationBehavior="inward"
                             app:indicatorSize="20dp"
+                            app:showAnimationBehavior="inward"
                             app:trackColor="?attr/colorSurfaceVariant"
                             app:trackCornerRadius="2dp" />
                     </LinearLayout>
